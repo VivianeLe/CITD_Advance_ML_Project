@@ -41,9 +41,16 @@ def forecast_plot(result, sensor, position):
     ax = fig.subplots()
     ax.plot(history.index, history, color="#536579", linewidth=1.8, label="Lịch sử")
     ax.axvline(result.origin, linewidth=1, color="#a7b2ba", linestyle=":")
-    ax.plot(target, result.clean[position], "o--", color="#087b6d", label="Dự báo")
+    curves = [(result.clean[position], "o", "#087b6d", "Dự báo")]
     if result.simulated is not None:
-        ax.plot(target, result.simulated[position], "s--", color="#ad4b12", label="Khi cảm biến hỏng")
+        curves.append((result.simulated[position], "s", "#ad4b12", "Khi cảm biến hỏng"))
+    valid_history = history[np.isfinite(history)]
+    for values, marker, color, label in curves:
+        if not valid_history.empty:
+            # Keep the last measurement at its actual timestamp, including before an outage.
+            ax.plot([valid_history.index[-1], target[0]], [valid_history.iloc[-1], values[0]],
+                    linestyle="--", color=color, label="_nolegend_")
+        ax.plot(target, values, marker=marker, linestyle="--", color=color, label=label)
     actual = result.actual[position]
     observed = np.isfinite(actual)
     if observed.any():
@@ -53,11 +60,9 @@ def forecast_plot(result, sensor, position):
     ax.set_ylabel("xe/5 phút")
     history_ticks = history.index[(history.index.minute % 30 == 0) & (history.index < result.origin)]
     forecast_ticks = pd.DatetimeIndex([result.origin, *target])
-    ax.set_xticks(
-        history_ticks.append(forecast_ticks),
-        [*history_ticks.strftime("%H:%M"), "0", *map(str, result.horizons_minutes)],
-    )
-    ax.set_xlabel("Lịch sử (giờ:phút) · Dự báo (phút từ mốc 0)")
+    ticks = history_ticks.append(forecast_ticks)
+    ax.set_xticks(ticks, ticks.strftime("%H:%M"))
+    ax.set_xlabel("Thời gian (giờ:phút)")
     ax.grid(axis="y", color="#d9e1e5", linewidth=0.6)
     ax.spines[["top", "right"]].set_visible(False)
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=2, frameon=False)
